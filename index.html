@@ -701,6 +701,11 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
       b.textContent = `${g}年生`;
       b.onclick = () => {
         const list = GRADES[g], full = list.every(k => sel.has(k));
+        // turning a grade ON: drop any already-selected kanji from a HIGHER grade first, so a
+        // stray higher-grade kanji (left over from browsing the grid, say) never silently raises
+        // the whole quiz's top grade above the one the player just asked for. Lower grades already
+        // selected stay (that's the supported 下の学年を混ぜる mix).
+        if (!full) for (const k of [...sel]) { if (K[k] && K[k][0] > +g) sel.delete(k); }
         list.forEach(k => full ? sel.delete(k) : sel.add(k));
         refreshMaker();
       };
@@ -859,6 +864,23 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
   }
   const sentGrade = t => Math.max(1, ...[...plainText(t).replace(/\[[^\]]*\]/g, '')].filter(isK).map(c => K[c] ? K[c][0] : 9));
   const STG = KSENT.flatMap((t, si) => [...t.matchAll(MARK)].map((m, mi) => ({ si, mi, word: m[1], kun: isKun(m[1], m[2]), rt: wordReadingType(m[1], m[2]), sg: sentGrade(t), ks: [...m[1]].filter(isK), g: Math.max(...[...m[1]].filter(isK).map(c => K[c] ? K[c][0] : 2)) })));
+  // 読み方えらび／組み合わせクイズ also want a context sentence (ctxHTML), but historically only the small
+  // hand-written SENT dict below supplied one — every KSENT sentence written for 漢字えらびクイズ (one per
+  // STG entry) is just as good a context sentence for the SAME word in any other question kind, so build a
+  // second lookup from STG/KSENT, converted into ctxHTML's lighter display syntax: the MARK target becomes a
+  // full-width ［…］ placeholder (ctxHTML substitutes the real word/reading in itself, so the bracket's own
+  // content is never read back out), and any [kanji|reading] support furigana becomes kanji(reading) so the
+  // existing ruby regex in ctxHTML picks it up. SENT (below) still wins where both exist, since it was written
+  // specifically for this lighter display.
+  const WORD_SENT = {};
+  for (const t of STG) {
+    if (WORD_SENT[t.word]) continue;
+    const s = KSENT[t.si]
+      .replace(new RegExp(MARK.source, 'g'), (m, w) => `［${w}］`)
+      .replace(/\[([^|\]]+)\|([^\]]+)\]/g, (m, k, rd) => `${k}(${rd})`);
+    WORD_SENT[t.word] = s;
+  }
+  const wordSentence = word => SENT[word] || WORD_SENT[word];
   // ───────── 線つなぎクイズ: join kanji that look alike, or that mean something alike ─────────
   // one set uses four pairs; the other kanji in a set come from other pairs, so each kanji shows up in many sets
   // かたちが にている: groups of look-alike kanji, each with the reading to join it to (毛・手・千・羊 → け・て・せん・ひつじ)
@@ -895,11 +917,16 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
         const G = GROUPS[cat], pre = cat === 'form' ? 'G' : 'T';
         const okG = i => !usedPairs.has(pre + i) && setGrade(G[i].flatMap(([w]) => [...w])) <= top;
         const hasF = i => G[i].some(([w]) => [...w].some(c => fs.has(c)));
-        // look-alike sets also mix in lower-grade kanji: about 1 in 3 is a review set from the grades below
+        // look-alike sets also mix in lower-grade kanji: about 1 in 3 is a review set from the grades below.
+        // That's only a fair trade when fs covers many kanji (a whole-grade quiz, say) — when the player is
+        // drilling one (or a couple of) specific kanji, falling back to a random unrelated review set would
+        // silently swap in a 線つなぎ question that has nothing to do with what they asked to practise, so the
+        // review fallback is restricted to fs.size > 1 and a form group containing the focus kanji is required
+        // for a single/few-kanji focus (if none exists, this category is skipped in favor of theme/mean below).
         const review = () => shuffle(G.map((g, i) => i), r).find(i => okG(i) && setGrade(G[i].flatMap(([w]) => [...w])) < top);
-        let gi = cat === 'form' && top > 1 && r() < .35 ? review() : null;
+        let gi = cat === 'form' && top > 1 && fs.size > 1 && r() < .35 ? review() : null;
         if (gi == null) gi = shuffle(G.map((g, i) => i), r).find(i => okG(i) && hasF(i));
-        if (gi == null && cat === 'form' && top > 1) gi = review();
+        if (gi == null && cat === 'form' && top > 1 && fs.size > 1) gi = review();
         if (gi == null) continue;
         const pairs = G[gi].map(([w, rd]) => [w, rd]);
         return { kind: 'sen', cat, pairs, key: [pre + gi], left: shuffle(pairs.map(p => p[0]), r), right: shuffle(pairs.map(p => p[1]), r),
@@ -1360,7 +1387,7 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
   // a short sentence that hints at the word's meaning: other kanji carry furigana, the word itself
   // is marked in red (shown in kanji for よみ, in kana for かき until it is answered)
   function ctxHTML(q, reveal) {
-    const s = SENT[q.word]; if (!s) return '';
+    const s = wordSentence(q.word); if (!s) return '';
     return esc(s).replace(/([一-鿿々]+)\(([ぁ-ゟ]+)\)/g, '<ruby>$1<rt>$2</rt></ruby>')
       .replace(/［(.+?)］/g, () => {
         if (q.kind === 'kaki' && !reveal) return `<span class="tg kana">${esc(q.read)}</span>`;
@@ -1391,7 +1418,7 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
     const sk = (c, side, i) => `<button class="sk${/^[ぁ-ゖー]+$/.test(c) ? ' kana' : [...c].length > 1 ? ' wide' : ''}" data-side="${side}" data-i="${i}" aria-label="${c}">${c}</button>`;
     const prompt = q.kind === 'sen' ? `<div class="prompt"><div class="sen" id="sen"><div class="col L">${q.left.map((c, i) => sk(c, 'L', i)).join('')}</div><svg aria-hidden="true"></svg><div class="col R">${q.right.map((c, i) => sk(c, 'R', i)).join('')}</div></div></div>`
       : q.pre != null ? `<div class="prompt"><div class="sent big" id="sent">${sentHTML(q, false)}</div></div>`
-      : `<div class="prompt">${SENT[q.word] ? `<p class="ctx" id="ctx">${ctxHTML(q, false)}</p>` : ''}<div class="word" id="word">${wordHTML(q, false)}</div></div>`;
+      : `<div class="prompt">${wordSentence(q.word) ? `<p class="ctx" id="ctx">${ctxHTML(q, false)}</p>` : ''}<div class="word" id="word">${wordHTML(q, false)}</div></div>`;
     $('#stage').innerHTML = `<div class="q">
       <div class="qno"><b>${P.i + 1}</b>${KIND_JP[q.kind]}${q.follow ? `<span class="again">もういちど「${esc(q.about)}」</span>` : ''}</div>
       ${q.kind === 'sen' ? `<p class="ask">${ask}</p>${prompt}` : `${prompt}<p class="ask">${ask}</p>`}
