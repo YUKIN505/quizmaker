@@ -549,9 +549,9 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
   document.head.insertAdjacentHTML('beforeend', `<style>
 .ctx{margin:0 0 6px;max-width:620px;text-align:center;font-family:var(--font-k);font-size:clamp(24px,6.05vw,34px);line-height:2.3;color:var(--ink)}
 .ctx rt{font-size:.5em;color:var(--ink-soft);letter-spacing:.05em}
-.ctx .tg{color:var(--shu);font-weight:600;padding:0 .15em;border-bottom:3px solid var(--grid)}
+.ctx .tg{font-family:var(--font-k);color:var(--shu);font-weight:600;padding:0 .15em;border-bottom:3px solid var(--grid)}
 .ctx .tg.kana{letter-spacing:.08em}
-.sent .tg{color:var(--shu);font-weight:600;padding:0 .15em;border-bottom:3px solid var(--grid)}
+.sent .tg{font-family:var(--font-k);color:var(--shu);font-weight:600;padding:0 .15em;border-bottom:3px solid var(--grid)}
 </style>`);
   const K = DATA.K, W = DATA.W, ALT = DATA.A, NB = DATA.N;
   const ALLK = Object.keys(K);   // a fixed order for all kanji, used to pack a shared quiz's kanji as short indices instead of the characters themselves
