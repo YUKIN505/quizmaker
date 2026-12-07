@@ -1477,7 +1477,7 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
     // centre the whole block of letters in the flower
     try { const bb = tg.getBBox(); if (bb.width) tg.setAttribute('transform', `translate(${f(-(bb.x + bb.width / 2))} ${f(-(bb.y + bb.height / 2))})`); } catch (e) {}
   }
-  const playCount = g => Math.max(g.plays || 0, (g.hist || []).filter(a => a.done).length);
+  const playCount = g => Math.max(g.plays || 0, (g.hist || []).filter(a => a.answered > 0).length);
   const verdict = p => p >= 100 ? ['合格', 'pass'] : p >= 85 ? ['すごい！もう少し！', 'near'] : ['頑張ってるね、その調子！', 'again'];
   // one horizontal bar: the best finished score (a thin line marks 75％, where あともう少し starts)
   function histHTML(g) {
@@ -1819,7 +1819,7 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
     P.game = g; P.qs = qs; P.i = 0; P.res = []; P.followCount = 0;
     // a play record for the つくったクイズ graph (replays of missed questions aren't counted)
     P.att = null;
-    if (!only) { P.att = { t: Date.now(), total: qs.length, answered: 0, ok: 0, done: false }; g.hist = (g.hist || []).concat(P.att).slice(-10); saveGames(); }
+    if (!only) { P.att = { t: Date.now(), total: qs.length, answered: 0, ok: 0, done: false, missSoFar: [] }; g.hist = (g.hist || []).concat(P.att).slice(-10); saveGames(); }
     saveResume();
     $('#gname').textContent = g.name;
     $('#timer').hidden = !g.time;
@@ -2168,7 +2168,15 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
     const q = P.qs[P.i], ok = q.answers ? q.answers.includes(v) : v === q.answer;
     P.res.push({ q, ok, given: v });
     // follow-up practice isn't scored: the score is the first try at each question
-    if (P.att && !q.follow) { P.att.answered++; if (ok) P.att.ok++; saveGames(); }
+    if (P.att && !q.follow) {
+      P.att.answered++; if (ok) P.att.ok++;
+      if (!ok) P.att.missSoFar.push({ q, given: v });
+      const g = P.game, ptsSoFar = Math.round(P.att.ok / P.att.answered * 100);
+      P.att.pts = ptsSoFar;
+      if (P.att.missSoFar.length) g.lastMiss = P.att.missSoFar.slice();
+      if (!P.retry) g.best = Math.max(g.best || 0, ptsSoFar);
+      saveGames();
+    }
     // プログレス: every kanji this question touched counts as "seen", and as "mastered" once answered right
     markStats(q, ok);
     // a mistake brings one extra question on the same kanji next (right or wrong, it doesn't chain further),
