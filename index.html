@@ -54,6 +54,7 @@ button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px soli
 header.top{display:flex;align-items:flex-end;justify-content:space-between;gap:16px;flex-wrap:wrap}
 .brand{display:flex;align-items:baseline;gap:12px;flex-wrap:wrap}
 .brand h1{font-family:var(--font-d);font-weight:800;font-size:clamp(26px,4vw,34px);letter-spacing:.06em;margin:0;line-height:1.1}
+.brand h1 .ver{font-family:var(--font-b);font-weight:500;font-size:13px;letter-spacing:.02em;color:var(--ink-soft);margin-left:.8em;vertical-align:middle}
 .brand h1 .stamp{display:inline-block;color:var(--shu);border:2.5px solid var(--shu);border-radius:6px;padding:0 .18em;margin-left:.15em;transform:rotate(-4deg);font-size:.82em}
 .brand p{margin:0;color:var(--ink-soft);font-size:14px}
 nav.tabs{display:flex;gap:6px;background:var(--sheet);border:1px solid var(--line);border-radius:999px;padding:4px;flex-wrap:wrap;justify-content:center}
@@ -384,7 +385,7 @@ input#quizName{width:100%;border:1.5px solid var(--line);border-radius:10px;back
 <div class="wrap" id="app">
   <header class="top">
     <div class="brand">
-      <h1>漢字クイズ<span class="stamp">工房</span></h1>
+      <h1>漢字クイズ<span class="stamp">工房</span><span class="ver">ver.12.23.2026</span></h1>
       <p>小学校で習う漢字を中心に、漢字クイズを作成できます。設定したクイズ数に応じて、対象の漢字からランダムに出題されます。</p>
       <p>「つくったクイズ」セクションでは、作成したクイズと成績を確認できるほか、クイズの共有リンクを作成できます。「プログレス」セクションでは、これまでに出題された漢字や学習の進行状況を大まかに把握できます。</p>
       <p>「プログレス」と「つくったクイズ」のデータは、ブラウザーのキャッシュに保存されますがこれは一時的なものです。新しいタブで開いたり、キャッシュを消去したりすると、過去の使用歴はリセットされます。データを継続的に使用したい場合は、「プログレス」セクション最下部の設定から必要に応じて保存、読み込みを実行して下さい。</p>
